@@ -32,10 +32,7 @@ def bot_loop():
     while bot_running:
         try:
             messages = cl.direct_messages(GROUP_ID, amount=10)
-            if messages:
-                print(f"[Poll] Fetched {len(messages)} messages", flush=True)
-            else:
-                print("[Poll] No messages found or thread ID invalid.", flush=True)
+            if not messages:
                 time.sleep(5)
                 continue
             
@@ -43,8 +40,6 @@ def bot_loop():
             for msg in messages:
                 if msg.id == last_seen_msg_id:
                     continue
-                
-                print(f"[Msg] New msg from {msg.user_id}: {msg.text}", flush=True)
                 
                 if msg.user_id == cl.user_id:
                     last_seen_msg_id = msg.id
@@ -67,11 +62,11 @@ def bot_loop():
                     emoji_str = get_random_emojis(EMOJIS)
                     reply_text = f"WELCOME BACK TO OUR GC @{username} KESE HO AAP {emoji_str}"
                     print(f"[Action] Sending Welcome to {username}", flush=True)
-                    cl.direct_send(reply_text, thread_ids=[GROUP_ID], reply_to_message_id=msg.id)
+                    # FIX: reply_to_message=msg use kiya
+                    cl.direct_send(reply_text, thread_ids=[GROUP_ID], reply_to_message=msg)
                     continue
                     
                 if text.strip().lower() == "/status":
-                    print("[Action] Sending Status", flush=True)
                     today_start = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0).timestamp()
                     today_msgs = [m for m in messages if m.timestamp.timestamp() >= today_start]
                     active_users = len(set(str(m.user_id) for m in today_msgs))
@@ -82,12 +77,13 @@ def bot_loop():
                     except:
                         total_members = "Unknown"
                     status_text = f"📊 *GC STATUS*\n\n👥 Total Members: {total_members}\n✅ Active Today: {active_users}\n💬 Messages Today: {total_msgs}"
-                    cl.direct_send(status_text, thread_ids=[GROUP_ID], reply_to_message_id=msg.id)
+                    # FIX: reply_to_message=msg use kiya
+                    cl.direct_send(status_text, thread_ids=[GROUP_ID], reply_to_message=msg)
                     continue
                     
                 if text.strip().lower() == "/admin":
-                    print("[Action] Sending Admin Info", flush=True)
-                    cl.direct_send("GC ADMIN: EREN OR CHIRAG", thread_ids=[GROUP_ID], reply_to_message_id=msg.id)
+                    # FIX: reply_to_message=msg use kiya
+                    cl.direct_send("GC ADMIN: EREN OR CHIRAG", thread_ids=[GROUP_ID], reply_to_message=msg)
                     continue
 
         except Exception as e:
@@ -100,7 +96,6 @@ def scheduled_messages():
     if not bot_running: return
     now = datetime.now()
     time_str = now.strftime("%H:%M")
-    print(f"[Scheduler] Checking time: {time_str}", flush=True)
     try:
         if time_str == "07:00":
             cl.direct_send(f"GOOD MORNING @everyone UTH JAO AB SUBAH HO GYI {get_random_emojis(EMOJIS)}", thread_ids=[GROUP_ID])
