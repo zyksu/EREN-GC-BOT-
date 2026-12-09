@@ -12,12 +12,35 @@ load_dotenv()
 
 app = Flask(__name__)
 
-# ── CONFIGURATION (From Environment Variables) ────────────────
+# ── CONFIGURATION ─────────────────────────────────────────────
 BOT_USERNAME = os.environ.get("BOT_USERNAME", "suspicious._bot")
 GROUP_ID = os.environ.get("GROUP_ID", "2961421587561271")
 ADMIN_USERNAME = os.environ.get("ADMIN_USERNAME", "y0a1p")
-PROXY_URL = os.environ.get("PROXY_URL", "")
 NETSCAPE_COOKIES = os.environ.get("NETSCAPE_COOKIES", "").strip('"')
+
+# ── PROXY LIST (Tere diye hue 10 proxies) ─────────────────────
+PROXIES = [
+    "http://jgtngnmv:tk9i1hgf0xfd@45.38.107.97:6014",
+    "http://jgtngnmv:tk9i1hgf0xfd@198.23.243.226:6361",
+    "http://jgtngnmv:tk9i1hgf0xfd@38.154.185.97:6370",
+    "http://jgtngnmv:tk9i1hgf0xfd@198.46.161.42:5092",
+    "http://jgtngnmv:tk9i1hgf0xfd@64.137.10.153:5803",
+    "http://jgtngnmv:tk9i1hgf0xfd@104.164.49.38:7693",
+    "http://jgtngnmv:tk9i1hgf0xfd@23.26.71.145:5628",
+    "http://jgtngnmv:tk9i1hgf0xfd@104.239.107.47:5699",
+    "http://jgtngnmv:tk9i1hgf0xfd@23.27.208.120:5830",
+    "http://jgtngnmv:tk9i1hgf0xfd@23.229.19.94:8689",
+    "http://wncymmbw:bsolsmf0moxr@45.38.107.97:6014",
+    "http://wncymmbw:bsolsmf0moxr@198.23.243.226:6361",
+    "http://wncymmbw:bsolsmf0moxr@38.154.185.97:6370",
+    "http://wncymmbw:bsolsmf0moxr@198.46.161.42:5092",
+    "http://wncymmbw:bsolsmf0moxr@64.137.10.153:5803",
+    "http://wncymmbw:bsolsmf0moxr@104.164.49.38:7693",
+    "http://wncymmbw:bsolsmf0moxr@23.26.71.145:5628",
+    "http://wncymmbw:bsolsmf0moxr@104.239.107.47:5699",
+    "http://wncymmbw:bsolsmf0moxr@23.27.208.120:5830",
+    "http://wncymmbw:bsolsmf0moxr@23.229.19.94:8689"
+]
 # ──────────────────────────────────────────────────────────────
 
 bot_running = False
@@ -123,27 +146,32 @@ def scheduled_messages():
 
 def start_bot():
     global bot_running, cl
-    try:
-        cl = Client()
-        if PROXY_URL:
-            cl.set_proxy(PROXY_URL)
-        
-        cookies = parse_netscape_cookies(NETSCAPE_COOKIES)
-        cl.set_cookies(cookies)
-        
-        user_info = cl.user_info(cl.user_id)
-        print(f"[IG] Logged in as {user_info.username}")
-        
-        bot_running = True
-        threading.Thread(target=bot_loop, daemon=True).start()
-        
-        scheduler = BackgroundScheduler(timezone="Asia/Kolkata")
-        scheduler.add_job(scheduled_messages, 'cron', minute='*')
-        scheduler.start()
-        print("[Scheduler] Started")
-        
-    except Exception as e:
-        print(f"[Startup Error] {e}")
+    random.shuffle(PROXIES)
+    
+    for proxy in PROXIES:
+        try:
+            print(f"[Proxy] Trying {proxy}...")
+            cl = Client()
+            cl.set_proxy(proxy)
+            
+            cookies = parse_netscape_cookies(NETSCAPE_COOKIES)
+            cl.set_cookies(cookies)
+            
+            user_info = cl.user_info(cl.user_id)
+            print(f"[IG] Logged in as {user_info.username} via proxy {proxy}")
+            
+            bot_running = True
+            threading.Thread(target=bot_loop, daemon=True).start()
+            
+            scheduler = BackgroundScheduler(timezone="Asia/Kolkata")
+            scheduler.add_job(scheduled_messages, 'cron', minute='*')
+            scheduler.start()
+            print("[Scheduler] Started")
+            break
+            
+        except Exception as e:
+            print(f"[Startup Error] Proxy {proxy} failed: {e}")
+            continue
 
 @app.route('/')
 def index():
