@@ -13,10 +13,11 @@ load_dotenv()
 app = Flask(__name__)
 
 # ── CONFIGURATION ─────────────────────────────────────────────
-BOT_USERNAME = os.environ.get("BOT_USERNAME", "suspicious._bot")
-GROUP_ID = os.environ.get("GROUP_ID", "2961421587561271")
-ADMIN_USERNAME = os.environ.get("ADMIN_USERNAME", "y0a1p")
-NETSCAPE_COOKIES = os.environ.get("NETSCAPE_COOKIES", "").strip('"').replace('\\n', '\n')
+GROUP_ID = "2961421587561271"
+ADMIN_USERNAME = "y0a1p"
+
+# Tera direct sessionid hardcode kar diya hai
+SESSION_ID = "66596838529%3AnS5CaNZ5cD67xe%3A27%3AAYl_dtSykoXKY1TGbSnsozbGshM0Xchnehga3FWn9w"
 
 # ── PROXY LIST ────────────────────────────────────────────────
 PROXIES = [
@@ -29,17 +30,7 @@ PROXIES = [
     "http://jgtngnmv:tk9i1hgf0xfd@23.26.71.145:5628",
     "http://jgtngnmv:tk9i1hgf0xfd@104.239.107.47:5699",
     "http://jgtngnmv:tk9i1hgf0xfd@23.27.208.120:5830",
-    "http://jgtngnmv:tk9i1hgf0xfd@23.229.19.94:8689",
-    "http://wncymmbw:bsolsmf0moxr@45.38.107.97:6014",
-    "http://wncymmbw:bsolsmf0moxr@198.23.243.226:6361",
-    "http://wncymmbw:bsolsmf0moxr@38.154.185.97:6370",
-    "http://wncymmbw:bsolsmf0moxr@198.46.161.42:5092",
-    "http://wncymmbw:bsolsmf0moxr@64.137.10.153:5803",
-    "http://wncymmbw:bsolsmf0moxr@104.164.49.38:7693",
-    "http://wncymmbw:bsolsmf0moxr@23.26.71.145:5628",
-    "http://wncymmbw:bsolsmf0moxr@104.239.107.47:5699",
-    "http://wncymmbw:bsolsmf0moxr@23.27.208.120:5830",
-    "http://wncymmbw:bsolsmf0moxr@23.229.19.94:8689"
+    "http://jgtngnmv:tk9i1hgf0xfd@23.229.19.94:8689"
 ]
 
 bot_running = False
@@ -53,17 +44,6 @@ HEARTS = ['❤️', '💖', '💝', '💘', '💕']
 
 def get_random_emojis(arr):
     return random.choice(arr) + random.choice(arr)
-
-def parse_netscape_cookies(cookie_text):
-    cookies = {}
-    for line in cookie_text.split('\n'):
-        line = line.strip()
-        if not line or line.startswith('#'):
-            continue
-        parts = line.split('\t')
-        if len(parts) >= 7:
-            cookies[parts[5]] = parts[6]
-    return cookies
 
 def bot_loop():
     global last_seen_msg_id, bot_running, welcome_cooldowns
@@ -142,23 +122,16 @@ def start_bot():
     global bot_running, cl, error_log
     random.shuffle(PROXIES)
     
-    if not NETSCAPE_COOKIES:
-        error_log = "Cookies are empty! Check Environment Variables."
-        return
-
     for proxy in PROXIES:
         try:
             print(f"[Proxy] Trying {proxy}...")
             cl = Client()
+            
+            # Proxy format fix (http to socks5h if needed, but instagrapi handles http fine)
             cl.set_proxy(proxy)
             
-            cookies = parse_netscape_cookies(NETSCAPE_COOKIES)
-            session_id = cookies.get('sessionid')
-            if not session_id:
-                raise Exception("sessionid not found in cookies")
-
-            # instagrapi me login_by_sessionid use karte hain
-            cl.login_by_sessionid(session_id)
+            # Direct session login
+            cl.login_by_sessionid(SESSION_ID)
             
             user_info = cl.user_info(cl.user_id)
             print(f"[IG] Logged in as {user_info.username} via proxy {proxy}")
