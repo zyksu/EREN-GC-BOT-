@@ -12,13 +12,10 @@ app = Flask(__name__)
 # ── NAYI DETAILS ──
 GROUP_ID = "2961421587561271"
 
-# Tere naye Netscape cookies se nikala hua data
+# Tere naye Netscape cookies
 SESSION_ID = "66596838529%3Ah2oi7C9fKuprMa%3A28%3AAYkSv9MaQTX3iVbvMHsAlsiihovqvWqynAeSWi4DKA"
 CSRF_TOKEN = "NMccrGcKpXt5ax0jyklxLzLbC3o4VggI"
 DS_USER_ID = "66596838529"
-
-# Proxy wapas add kar diya hai taaki 401 error na aaye
-PROXY_URL = "http://jgtngnmv:tk9i1hgf0xfd@45.38.107.97:6014"
 # ─────────────────
 
 bot_running = False
@@ -121,13 +118,16 @@ def start_bot():
     try:
         cl = Client()
         
-        # Proxy set karo
-        if PROXY_URL:
-            cl.set_proxy(PROXY_URL)
-            
-        # Direct session login
-        cl.login_by_sessionid(SESSION_ID)
+        # Session set kar rahe hain taaki browser jaisa lage
+        cl.set_settings({
+            "cookies": {
+                "sessionid": SESSION_ID,
+                "csrftoken": CSRF_TOKEN,
+                "ds_user_id": DS_USER_ID
+            }
+        })
         
+        # Login verify
         user_info = cl.user_info(cl.user_id)
         print(f"[IG] Logged in as {user_info.username}", flush=True)
         error_log = f"Logged in as {user_info.username}"
