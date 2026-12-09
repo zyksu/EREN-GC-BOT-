@@ -3,7 +3,7 @@ import time
 import random
 import threading
 from datetime import datetime
-from flask import Flask
+from flask import Flask, render_template
 from instagrapi import Client
 from apscheduler.schedulers.background import BackgroundScheduler
 
@@ -152,8 +152,7 @@ def start_bot():
 
 @app.route('/')
 def index():
-    status = "✅ Bot is Running" if bot_running else "❌ Bot is Offline (Check Logs)"
-    return f"<h1>IG GC Bot</h1><p>{status}</p>"
+    return render_template('index.html', status=bot_running)
 
 start_bot()
 
