@@ -12,6 +12,7 @@ app = Flask(__name__)
 # ── CONFIGURATION ──
 GROUP_ID = "2961421587561271"
 
+# Tere latest cookies data
 SESSION_ID = "66596838529%3Ah2oi7C9fKuprMa%3A28%3AAYkSv9MaQTX3iVbvMHsAlsiihovqvWqynAeSWi4DKA"
 CSRF_TOKEN = "NMccrGcKpXt5ax0jyklxLzLbC3o4VggI"
 DS_USER_ID = "66596838529"
@@ -91,7 +92,7 @@ def bot_loop():
         except Exception as e:
             error_log = f"Loop Error: {str(e)[:50]}"
             print(f"[Bot Loop Error] {e}", flush=True)
-            if "login_required" in str(e) or "400" in str(e):
+            if "login_required" in str(e) or "467" in str(e):
                 bot_running = False
                 return
         
@@ -115,11 +116,11 @@ def scheduled_messages():
 
 def start_bot():
     global bot_running, cl, error_log
-    print("[Start] Logging in with full session...", flush=True)
+    print("[Start] Logging in...", flush=True)
     try:
         cl = Client()
         
-        # Fake device details set kar rahe hain taaki 400 error na aaye
+        # Mobile Device Details set kar rahe hain taaki Render ka IP block na ho
         cl.set_device({
             "app_version": "269.0.0.18.75",
             "android_version": 26,
@@ -136,7 +137,6 @@ def start_bot():
             "advertising_id": "6f0b4c8a-1a2b-3c4d-5e6f-7a8b9c0d1e2f"
         })
         
-        # Direct session ID login
         cl.login_by_sessionid(SESSION_ID)
         
         user_info = cl.user_info(cl.user_id)
@@ -156,7 +156,6 @@ def start_bot():
         scheduler = BackgroundScheduler(timezone="Asia/Kolkata")
         scheduler.add_job(scheduled_messages, 'cron', minute='*')
         scheduler.start()
-        print("[Start] Scheduler started", flush=True)
         
     except Exception as e:
         error_log = f"Login Failed: {str(e)[:80]}"
