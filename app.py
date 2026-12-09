@@ -6,17 +6,11 @@ from datetime import datetime
 from flask import Flask, render_template
 from instagrapi import Client
 from apscheduler.schedulers.background import BackgroundScheduler
-from dotenv import load_dotenv
-
-load_dotenv()
 
 app = Flask(__name__)
 
-# ── CONFIGURATION ─────────────────────────────────────────────
 GROUP_ID = "2961421587561271"
 ADMIN_USERNAME = "y0a1p"
-
-# Tera direct session ID
 SESSION_ID = "66596838529%3AnS5CaNZ5cD67xe%3A27%3AAYl_dtSykoXKY1TGbSnsozbGshM0Xchnehga3FWn9w"
 
 bot_running = False
@@ -32,11 +26,16 @@ def get_random_emojis(arr):
     return random.choice(arr) + random.choice(arr)
 
 def bot_loop():
-    global last_seen_msg_id, bot_running, welcome_cooldowns
+    global last_seen_msg_id, bot_running, welcome_cooldowns, error_log
+    print("[Bot] Loop started", flush=True)
+    
     while bot_running:
         try:
-            messages = cl.direct_messages(GROUP_ID, amount=20)
-            if not messages:
+            messages = cl.direct_messages(GROUP_ID, amount=10)
+            if messages:
+                print(f"[Poll] Fetched {len(messages)} messages", flush=True)
+            else:
+                print("[Poll] No messages found or thread ID invalid.", flush=True)
                 time.sleep(5)
                 continue
             
@@ -44,11 +43,14 @@ def bot_loop():
             for msg in messages:
                 if msg.id == last_seen_msg_id:
                     continue
-                last_seen_msg_id = msg.id
+                
+                print(f"[Msg] New msg from {msg.user_id}: {msg.text}", flush=True)
                 
                 if msg.user_id == cl.user_id:
+                    last_seen_msg_id = msg.id
                     continue
                 
+                last_seen_msg_id = msg.id
                 user_id = str(msg.user_id)
                 text = msg.text or ""
                 
@@ -59,14 +61,17 @@ def bot_loop():
                     
                 now = time.time()
                 last_welcome = welcome_cooldowns.get(user_id, 0)
+                
                 if now - last_welcome > 86400:
                     welcome_cooldowns[user_id] = now
                     emoji_str = get_random_emojis(EMOJIS)
                     reply_text = f"WELCOME BACK TO OUR GC @{username} KESE HO AAP {emoji_str}"
+                    print(f"[Action] Sending Welcome to {username}", flush=True)
                     cl.direct_send(reply_text, thread_ids=[GROUP_ID], reply_to_message_id=msg.id)
                     continue
                     
                 if text.strip().lower() == "/status":
+                    print("[Action] Sending Status", flush=True)
                     today_start = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0).timestamp()
                     today_msgs = [m for m in messages if m.timestamp.timestamp() >= today_start]
                     active_users = len(set(str(m.user_id) for m in today_msgs))
@@ -81,17 +86,21 @@ def bot_loop():
                     continue
                     
                 if text.strip().lower() == "/admin":
+                    print("[Action] Sending Admin Info", flush=True)
                     cl.direct_send("GC ADMIN: EREN OR CHIRAG", thread_ids=[GROUP_ID], reply_to_message_id=msg.id)
                     continue
 
         except Exception as e:
-            print(f"[Bot Loop Error] {e}")
-        time.sleep(5)
+            error_log = f"Loop Error: {str(e)[:50]}"
+            print(f"[Bot Loop Error] {e}", flush=True)
+        
+        time.sleep(3)
 
 def scheduled_messages():
     if not bot_running: return
     now = datetime.now()
     time_str = now.strftime("%H:%M")
+    print(f"[Scheduler] Checking time: {time_str}", flush=True)
     try:
         if time_str == "07:00":
             cl.direct_send(f"GOOD MORNING @everyone UTH JAO AB SUBAH HO GYI {get_random_emojis(EMOJIS)}", thread_ids=[GROUP_ID])
@@ -102,31 +111,36 @@ def scheduled_messages():
         elif time_str == "23:59":
             cl.direct_send(f"GOOD NIGHT @everyone SOO JAO SAB KAL MILTE HAI {get_random_emojis(EMOJIS)}", thread_ids=[GROUP_ID])
     except Exception as e:
-        print(f"[Scheduler Error] {e}")
+        print(f"[Scheduler Error] {e}", flush=True)
 
 def start_bot():
     global bot_running, cl, error_log
+    print("[Start] Logging in...", flush=True)
     try:
-        print("[Proxy] None. Connecting directly to Instagram...")
         cl = Client()
-        
-        # Direct login using session ID
         cl.login_by_sessionid(SESSION_ID)
-        
         user_info = cl.user_info(cl.user_id)
-        print(f"[IG] Logged in as {user_info.username}")
+        print(f"[IG] Logged in as {user_info.username}", flush=True)
         error_log = f"Logged in as {user_info.username}"
         
+        try:
+            msgs = cl.direct_messages(GROUP_ID, amount=1)
+            if msgs:
+                last_seen_msg_id = msgs[0].id
+        except:
+            pass
+
         bot_running = True
         threading.Thread(target=bot_loop, daemon=True).start()
         
         scheduler = BackgroundScheduler(timezone="Asia/Kolkata")
         scheduler.add_job(scheduled_messages, 'cron', minute='*')
         scheduler.start()
+        print("[Start] Scheduler started", flush=True)
         
     except Exception as e:
         error_log = f"Login Failed: {str(e)[:80]}"
-        print(f"[Startup Error] {error_log}")
+        print(f"[Startup Error] {error_log}", flush=True)
 
 @app.route('/')
 def index():
