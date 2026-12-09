@@ -41,7 +41,8 @@ def bot_loop():
                 if msg.id == last_seen_msg_id:
                     continue
                 
-                if msg.user_id == cl.user_id:
+                # FIX: Khud ke message ko ignore karne ke liye string comparison
+                if str(msg.user_id) == str(cl.user_id):
                     last_seen_msg_id = msg.id
                     continue
                 
@@ -62,8 +63,8 @@ def bot_loop():
                     emoji_str = get_random_emojis(EMOJIS)
                     reply_text = f"WELCOME BACK TO OUR GC @{username} KESE HO AAP {emoji_str}"
                     print(f"[Action] Sending Welcome to {username}", flush=True)
-                    # FIX: reply_to_message=msg use kiya
-                    cl.direct_send(reply_text, thread_ids=[GROUP_ID], reply_to_message=msg)
+                    # FIX: reply_to_message hata diya taaki normal message jaye
+                    cl.direct_send(reply_text, thread_ids=[GROUP_ID])
                     continue
                     
                 if text.strip().lower() == "/status":
@@ -77,13 +78,11 @@ def bot_loop():
                     except:
                         total_members = "Unknown"
                     status_text = f"📊 *GC STATUS*\n\n👥 Total Members: {total_members}\n✅ Active Today: {active_users}\n💬 Messages Today: {total_msgs}"
-                    # FIX: reply_to_message=msg use kiya
-                    cl.direct_send(status_text, thread_ids=[GROUP_ID], reply_to_message=msg)
+                    cl.direct_send(status_text, thread_ids=[GROUP_ID])
                     continue
                     
                 if text.strip().lower() == "/admin":
-                    # FIX: reply_to_message=msg use kiya
-                    cl.direct_send("GC ADMIN: EREN OR CHIRAG", thread_ids=[GROUP_ID], reply_to_message=msg)
+                    cl.direct_send("GC ADMIN: EREN OR CHIRAG", thread_ids=[GROUP_ID])
                     continue
 
         except Exception as e:
