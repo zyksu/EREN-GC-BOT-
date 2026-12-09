@@ -9,9 +9,17 @@ from apscheduler.schedulers.background import BackgroundScheduler
 
 app = Flask(__name__)
 
+# ── NAYI DETAILS ──
 GROUP_ID = "2961421587561271"
-ADMIN_USERNAME = "y0a1p"
-SESSION_ID = "66596838529%3AnS5CaNZ5cD67xe%3A27%3AAYl_dtSykoXKY1TGbSnsozbGshM0Xchnehga3FWn9w"
+
+# Tere naye Netscape cookies se nikala hua data
+SESSION_ID = "66596838529%3Ah2oi7C9fKuprMa%3A28%3AAYkSv9MaQTX3iVbvMHsAlsiihovqvWqynAeSWi4DKA"
+CSRF_TOKEN = "NMccrGcKpXt5ax0jyklxLzLbC3o4VggI"
+DS_USER_ID = "66596838529"
+
+# Proxy wapas add kar diya hai taaki 401 error na aaye
+PROXY_URL = "http://jgtngnmv:tk9i1hgf0xfd@45.38.107.97:6014"
+# ─────────────────
 
 bot_running = False
 cl = Client()
@@ -41,7 +49,6 @@ def bot_loop():
                 if msg.id == last_seen_msg_id:
                     continue
                 
-                # FIX: Khud ke message ko ignore karne ke liye string comparison
                 if str(msg.user_id) == str(cl.user_id):
                     last_seen_msg_id = msg.id
                     continue
@@ -62,8 +69,6 @@ def bot_loop():
                     welcome_cooldowns[user_id] = now
                     emoji_str = get_random_emojis(EMOJIS)
                     reply_text = f"WELCOME BACK TO OUR GC @{username} KESE HO AAP {emoji_str}"
-                    print(f"[Action] Sending Welcome to {username}", flush=True)
-                    # FIX: reply_to_message hata diya taaki normal message jaye
                     cl.direct_send(reply_text, thread_ids=[GROUP_ID])
                     continue
                     
@@ -88,6 +93,9 @@ def bot_loop():
         except Exception as e:
             error_log = f"Loop Error: {str(e)[:50]}"
             print(f"[Bot Loop Error] {e}", flush=True)
+            if "login_required" in str(e):
+                bot_running = False
+                return
         
         time.sleep(3)
 
@@ -112,7 +120,14 @@ def start_bot():
     print("[Start] Logging in...", flush=True)
     try:
         cl = Client()
+        
+        # Proxy set karo
+        if PROXY_URL:
+            cl.set_proxy(PROXY_URL)
+            
+        # Direct session login
         cl.login_by_sessionid(SESSION_ID)
+        
         user_info = cl.user_info(cl.user_id)
         print(f"[IG] Logged in as {user_info.username}", flush=True)
         error_log = f"Logged in as {user_info.username}"
