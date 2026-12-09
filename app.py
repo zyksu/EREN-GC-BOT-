@@ -16,22 +16,8 @@ app = Flask(__name__)
 GROUP_ID = "2961421587561271"
 ADMIN_USERNAME = "y0a1p"
 
-# Tera direct sessionid hardcode kar diya hai
+# Tera direct session ID
 SESSION_ID = "66596838529%3AnS5CaNZ5cD67xe%3A27%3AAYl_dtSykoXKY1TGbSnsozbGshM0Xchnehga3FWn9w"
-
-# ── PROXY LIST ────────────────────────────────────────────────
-PROXIES = [
-    "http://jgtngnmv:tk9i1hgf0xfd@45.38.107.97:6014",
-    "http://jgtngnmv:tk9i1hgf0xfd@198.23.243.226:6361",
-    "http://jgtngnmv:tk9i1hgf0xfd@38.154.185.97:6370",
-    "http://jgtngnmv:tk9i1hgf0xfd@198.46.161.42:5092",
-    "http://jgtngnmv:tk9i1hgf0xfd@64.137.10.153:5803",
-    "http://jgtngnmv:tk9i1hgf0xfd@104.164.49.38:7693",
-    "http://jgtngnmv:tk9i1hgf0xfd@23.26.71.145:5628",
-    "http://jgtngnmv:tk9i1hgf0xfd@104.239.107.47:5699",
-    "http://jgtngnmv:tk9i1hgf0xfd@23.27.208.120:5830",
-    "http://jgtngnmv:tk9i1hgf0xfd@23.229.19.94:8689"
-]
 
 bot_running = False
 cl = Client()
@@ -120,35 +106,27 @@ def scheduled_messages():
 
 def start_bot():
     global bot_running, cl, error_log
-    random.shuffle(PROXIES)
-    
-    for proxy in PROXIES:
-        try:
-            print(f"[Proxy] Trying {proxy}...")
-            cl = Client()
-            
-            # Proxy format fix (http to socks5h if needed, but instagrapi handles http fine)
-            cl.set_proxy(proxy)
-            
-            # Direct session login
-            cl.login_by_sessionid(SESSION_ID)
-            
-            user_info = cl.user_info(cl.user_id)
-            print(f"[IG] Logged in as {user_info.username} via proxy {proxy}")
-            error_log = f"Logged in as {user_info.username}"
-            
-            bot_running = True
-            threading.Thread(target=bot_loop, daemon=True).start()
-            
-            scheduler = BackgroundScheduler(timezone="Asia/Kolkata")
-            scheduler.add_job(scheduled_messages, 'cron', minute='*')
-            scheduler.start()
-            break
-            
-        except Exception as e:
-            error_log = f"Proxy failed: {str(e)}"
-            print(f"[Startup Error] {error_log}")
-            continue
+    try:
+        print("[Proxy] None. Connecting directly to Instagram...")
+        cl = Client()
+        
+        # Direct login using session ID
+        cl.login_by_sessionid(SESSION_ID)
+        
+        user_info = cl.user_info(cl.user_id)
+        print(f"[IG] Logged in as {user_info.username}")
+        error_log = f"Logged in as {user_info.username}"
+        
+        bot_running = True
+        threading.Thread(target=bot_loop, daemon=True).start()
+        
+        scheduler = BackgroundScheduler(timezone="Asia/Kolkata")
+        scheduler.add_job(scheduled_messages, 'cron', minute='*')
+        scheduler.start()
+        
+    except Exception as e:
+        error_log = f"Login Failed: {str(e)[:80]}"
+        print(f"[Startup Error] {error_log}")
 
 @app.route('/')
 def index():
