@@ -153,7 +153,12 @@ def start_bot():
             cl.set_proxy(proxy)
             
             cookies = parse_netscape_cookies(NETSCAPE_COOKIES)
-            cl.set_cookies(cookies)
+            session_id = cookies.get('sessionid')
+            if not session_id:
+                raise Exception("sessionid not found in cookies")
+
+            # instagrapi me login_by_sessionid use karte hain
+            cl.login_by_sessionid(session_id)
             
             user_info = cl.user_info(cl.user_id)
             print(f"[IG] Logged in as {user_info.username} via proxy {proxy}")
