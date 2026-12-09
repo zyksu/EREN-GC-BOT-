@@ -6,24 +6,18 @@ from datetime import datetime
 from flask import Flask, render_template
 from instagrapi import Client
 from apscheduler.schedulers.background import BackgroundScheduler
+from dotenv import load_dotenv
+
+load_dotenv()
 
 app = Flask(__name__)
 
-# ── CONFIGURATION (Auto-Start) ────────────────────────────────
-BOT_USERNAME = "suspicious._bot"
-GROUP_ID = "2961421587561271"
-ADMIN_USERNAME = "y0a1p"
-PROXY_URL = "http://jgtngnmv:tk9i1hgf0xfd@45.38.107.97:6014"
-NETSCAPE_COOKIES = """.instagram.com	TRUE	/	TRUE	1831385497	datr	mGEZazE4zHJpKe5tb2Jh5euK
-.instagram.com	TRUE	/	TRUE	1804602016	ds_user_id	66596838529
-.instagram.com	TRUE	/	TRUE	1831386001	csrftoken	hAh5nGjIk7wpDDhcYWSGOLgQVl9OCM7H
-.instagram.com	TRUE	/	TRUE	1828361497	ig_did	F46B3A90-307B-46E0-8724-B70CBFFF66AC
-.instagram.com	TRUE	/	TRUE	1797430799	wd	360x697
-.instagram.com	TRUE	/	TRUE	1831385501	mid	axlhmAABAAEJz7rg_CAI5FsOLoJb
-.instagram.com	TRUE	/	TRUE	1828361660	sessionid	66596838529%3AnS5CaNZ5cD67xe%3A27%3AAYl_dtSykoXKY1TGbSnsozbGshM0Xchnehga3FWn9w
-.instagram.com	TRUE	/	TRUE	1797430301	dpr	2
-.instagram.com	TRUE	/	TRUE	1796912424	rur	HIL%2C66596838529%2C1798035615%3A01ff6b4152374d1923ce83462198defee282b1bd05f3a7c75c816df718aa582f68faa5b2
-"""
+# ── CONFIGURATION (From Environment Variables) ────────────────
+BOT_USERNAME = os.environ.get("BOT_USERNAME", "suspicious._bot")
+GROUP_ID = os.environ.get("GROUP_ID", "2961421587561271")
+ADMIN_USERNAME = os.environ.get("ADMIN_USERNAME", "y0a1p")
+PROXY_URL = os.environ.get("PROXY_URL", "")
+NETSCAPE_COOKIES = os.environ.get("NETSCAPE_COOKIES", "").strip('"')
 # ──────────────────────────────────────────────────────────────
 
 bot_running = False
@@ -131,7 +125,8 @@ def start_bot():
     global bot_running, cl
     try:
         cl = Client()
-        cl.set_proxy(PROXY_URL)
+        if PROXY_URL:
+            cl.set_proxy(PROXY_URL)
         
         cookies = parse_netscape_cookies(NETSCAPE_COOKIES)
         cl.set_cookies(cookies)
