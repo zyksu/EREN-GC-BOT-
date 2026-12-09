@@ -9,14 +9,15 @@ from apscheduler.schedulers.background import BackgroundScheduler
 
 app = Flask(__name__)
 
-# ── NAYI DETAILS ──
+# ── CONFIGURATION ──
 GROUP_ID = "2961421587561271"
 
-# Tere naye Netscape cookies
 SESSION_ID = "66596838529%3Ah2oi7C9fKuprMa%3A28%3AAYkSv9MaQTX3iVbvMHsAlsiihovqvWqynAeSWi4DKA"
 CSRF_TOKEN = "NMccrGcKpXt5ax0jyklxLzLbC3o4VggI"
 DS_USER_ID = "66596838529"
-# ─────────────────
+IG_DID = "F46B3A90-307B-46E0-8724-B70CBFFF66AC"
+MID = "axlhmAABAAEJz7rg_CAI5FsOLoJb"
+# ───────────────────
 
 bot_running = False
 cl = Client()
@@ -90,7 +91,7 @@ def bot_loop():
         except Exception as e:
             error_log = f"Loop Error: {str(e)[:50]}"
             print(f"[Bot Loop Error] {e}", flush=True)
-            if "login_required" in str(e):
+            if "login_required" in str(e) or "400" in str(e):
                 bot_running = False
                 return
         
@@ -114,20 +115,30 @@ def scheduled_messages():
 
 def start_bot():
     global bot_running, cl, error_log
-    print("[Start] Logging in...", flush=True)
+    print("[Start] Logging in with full session...", flush=True)
     try:
         cl = Client()
         
-        # Session set kar rahe hain taaki browser jaisa lage
-        cl.set_settings({
-            "cookies": {
-                "sessionid": SESSION_ID,
-                "csrftoken": CSRF_TOKEN,
-                "ds_user_id": DS_USER_ID
-            }
+        # Fake device details set kar rahe hain taaki 400 error na aaye
+        cl.set_device({
+            "app_version": "269.0.0.18.75",
+            "android_version": 26,
+            "android_release": "8.0.0",
+            "dpi": "480dpi",
+            "resolution": "1080x1920",
+            "manufacturer": "OnePlus",
+            "device": "devitron",
+            "model": "6T Dev",
+            "cpu": "qcom",
+            "version_code": "314665256",
+            "uuid": IG_DID,
+            "phone_id": "b8c1f8a8-3e1c-4f8a-bc4e-5b7a2f4c8d2e",
+            "advertising_id": "6f0b4c8a-1a2b-3c4d-5e6f-7a8b9c0d1e2f"
         })
         
-        # Login verify
+        # Direct session ID login
+        cl.login_by_sessionid(SESSION_ID)
+        
         user_info = cl.user_info(cl.user_id)
         print(f"[IG] Logged in as {user_info.username}", flush=True)
         error_log = f"Logged in as {user_info.username}"
