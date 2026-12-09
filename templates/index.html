@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>IG GC Bot Status</title>
+<style>
+body{background:#0a0a0a;color:#eee;font-family:system-ui,sans-serif;text-align:center;margin-top:100px}
+h1{color:#ff69b4}
+.status{padding:20px;border-radius:10px;display:inline-block;font-size:24px;font-weight:bold}
+.online{background:#064e3b;color:#34d399;border:2px solid #34d399}
+.offline{background:#7f1d1d;color:#f87171;border:2px solid #f87171}
+p{color:#888;margin-top:20px}
+</style>
+</head>
+<body>
+<h1>IG GC Bot</h1>
+{% if status %}
+<div class="status online">✅ Bot is Running</div>
+<p>Your bot is active and listening for messages.</p>
+{% else %}
+<div class="status offline">❌ Bot is Offline</div>
+<p>Check Render logs for errors (Proxy or Cookies might be invalid).</p>
+{% endif %}
+</body>
+</html>
