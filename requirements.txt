@@ -1,0 +1,5 @@
+Flask
+instagrapi==2.1.2
+apscheduler
+requests
+python-dotenv
