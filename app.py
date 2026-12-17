@@ -16,7 +16,7 @@ logged_in = False
 login_username = ""
 login_error = ""
 
-bot_status = "stopped"   # stopped | starting | running | error
+bot_status = "stopped"
 bot_running = False
 last_seen_msg_id = None
 welcome_cooldowns = {}
@@ -78,11 +78,10 @@ def login_via_netscape():
             "user_id": cookies.get("ds_user_id", ""),
             "username": config.BOT_USERNAME
         })
-        info = cl.user_info(cl.user_id)
-        login_username = info.username
+        login_username = config.BOT_USERNAME
         logged_in = True
         login_error = ""
-        print(f"[Login] Success as @{login_username}", flush=True)
+        print(f"[Login] Session injected for @{login_username}", flush=True)
         return True
     except Exception as e:
         logged_in = False
@@ -296,7 +295,6 @@ def api_stats():
         "last_activity": stats["last_activity"],
     })
 
-# Login once on startup (keeps session alive, doesn't start messaging)
 threading.Thread(target=login_via_netscape, daemon=True).start()
 
 if __name__ == '__main__':
