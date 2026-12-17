@@ -86,17 +86,16 @@ def login_via_netscape():
             "username": config.BOT_USERNAME
         })
 
-        # Force required session fields
-        cl.sessionid = sessionid
-        cl.user_id = ds_user_id
-        cl.username = config.BOT_USERNAME
-        cl.private.headers.update({
-            "x-ig-www-claim": "0",
-            "x-csrftoken": csrftoken,
-            "x-ig-app-id": "567067343352427",
-            "x-ig-connection-type": "WIFI",
-            "x-ig-capabilities": "3brTvw8="
-        })
+        try:
+            cl.private.headers.update({
+                "x-ig-www-claim": "0",
+                "x-csrftoken": csrftoken,
+                "x-ig-app-id": "567067343352427",
+                "x-ig-connection-type": "WIFI",
+                "x-ig-capabilities": "3brTvw8="
+            })
+        except:
+            pass
 
         login_username = config.BOT_USERNAME
         logged_in = True
