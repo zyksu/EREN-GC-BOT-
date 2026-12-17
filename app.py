@@ -3,7 +3,6 @@ import time
 import random
 import threading
 import traceback
-import requests
 from datetime import datetime
 from flask import Flask, render_template, jsonify, request
 from instagrapi import Client
@@ -33,26 +32,6 @@ current_members = set()
 
 def get_random_emojis(arr):
     return random.choice(arr) + random.choice(arr)
-
-def fetch_free_proxies():
-    urls = [
-        "https://raw.githubusercontent.com/TheSpeedX/PROXY-List/master/http.txt",
-        "https://raw.githubusercontent.com/clarketm/proxy-list/master/proxy-list-raw.txt",
-        "https://api.proxyscrape.com/v2/?request=displayproxies&protocol=http&timeout=10000&country=all&ssl=all&anonymity=all"
-    ]
-    proxies = []
-    for url in urls:
-        try:
-            r = requests.get(url, timeout=10)
-            if r.status_code == 200:
-                for line in r.text.splitlines():
-                    line = line.strip()
-                    if line and ":" in line and not line.startswith("#"):
-                        proxies.append(f"http://{line}")
-        except:
-            pass
-    random.shuffle(proxies)
-    return proxies[:30]
 
 def parse_netscape(cookie_text):
     cookies = {}
@@ -202,60 +181,65 @@ def scheduled_messages():
             text = template.format(emoji=get_random_emojis(config.EMOJIS))
         safe_send(config.GROUP_ID, text)
 
-def try_login_with_proxy(proxy=None):
+def try_login():
     global cl
 
-    # Try 1: Password login (default device, no bloks mismatch)
+    # 1) Netscape cookies (from ENV / config) — priority
     try:
+        if config.NETSCAPE_COOKIES:
+            print("[Login] Trying Netscape cookies...", flush=True)
+            c = Client()
+            if config.PROXY_URL:
+                c.set_proxy(config.PROXY_URL)
+            cookies = parse_netscape(config.NETSCAPE_COOKIES)
+            c.set_settings({
+                "cookies": cookies,
+                "user_id": cookies.get("ds_user_id", config.DS_USER_ID),
+                "username": config.BOT_USERNAME
+            }, override_app_version=True)
+            msgs = c.direct_messages(config.GROUP_ID, amount=1)
+            cl = c
+            print("[Success] Netscape cookies login", flush=True)
+            return msgs
+    except Exception as e1:
+        print(f"[Netscape login fail] {e1}", flush=True)
+
+    # 2) login_by_sessionid
+    try:
+        print("[Login] Trying sessionid...", flush=True)
         c = Client()
-        if proxy:
-            c.set_proxy(proxy)
+        if config.PROXY_URL:
+            c.set_proxy(config.PROXY_URL)
+        c.set_settings({}, override_app_version=True)
+        c.login_by_sessionid(config.SESSION_ID)
+        msgs = c.direct_messages(config.GROUP_ID, amount=1)
+        cl = c
+        print("[Success] Sessionid login", flush=True)
+        return msgs
+    except Exception as e2:
+        print(f"[Session login fail] {e2}", flush=True)
+
+    # 3) Password login with override_app_version
+    try:
+        print("[Login] Trying password login...", flush=True)
+        c = Client()
+        if config.PROXY_URL:
+            c.set_proxy(config.PROXY_URL)
+        c.set_settings({}, override_app_version=True)
         c.login(config.BOT_USERNAME, config.BOT_PASSWORD)
         msgs = c.direct_messages(config.GROUP_ID, amount=1)
         cl = c
         print("[Success] Password login", flush=True)
         return msgs
-    except Exception as e1:
-        print(f"[Password login fail] {e1}", flush=True)
-
-    # Try 2: login_by_sessionid
-    try:
-        c = Client()
-        if proxy:
-            c.set_proxy(proxy)
-        c.login_by_sessionid(config.SESSION_ID)
-        msgs = c.direct_messages(config.GROUP_ID, amount=1)
-        cl = c
-        print("[Success] Session login", flush=True)
-        return msgs
-    except Exception as e2:
-        print(f"[Session login fail] {e2}", flush=True)
-
-    # Try 3: Netscape cookies
-    try:
-        if not config.NETSCAPE_COOKIES:
-            raise Exception("No Netscape cookies provided")
-        c = Client()
-        if proxy:
-            c.set_proxy(proxy)
-        cookies = parse_netscape(config.NETSCAPE_COOKIES)
-        c.set_settings({
-            "cookies": cookies,
-            "user_id": cookies.get("ds_user_id", config.DS_USER_ID),
-            "username": config.BOT_USERNAME
-        })
-        msgs = c.direct_messages(config.GROUP_ID, amount=1)
-        cl = c
-        print("[Success] Netscape login", flush=True)
-        return msgs
     except Exception as e3:
-        print(f"[Netscape fail] {e3}", flush=True)
+        print(f"[Password login fail] {e3}", flush=True)
 
-    # Try 4: Cookie injection
+    # 4) Cookie injection
     try:
+        print("[Login] Trying cookie injection...", flush=True)
         c = Client()
-        if proxy:
-            c.set_proxy(proxy)
+        if config.PROXY_URL:
+            c.set_proxy(config.PROXY_URL)
         c.set_settings({
             "cookies": {
                 "sessionid": config.SESSION_ID,
@@ -265,13 +249,13 @@ def try_login_with_proxy(proxy=None):
             },
             "user_id": config.DS_USER_ID,
             "username": config.BOT_USERNAME
-        })
+        }, override_app_version=True)
         msgs = c.direct_messages(config.GROUP_ID, amount=1)
         cl = c
-        print("[Success] Cookie injection", flush=True)
+        print("[Success] Cookie injection login", flush=True)
         return msgs
     except Exception as e4:
-        print(f"[Cookie fail] {e4}", flush=True)
+        print(f"[Cookie injection fail] {e4}", flush=True)
 
     raise Exception(f"All login methods failed: {e1} | {e2} | {e3} | {e4}")
 
@@ -281,34 +265,11 @@ def start_bot():
         return
     bot_status = "starting"
     error_log = ""
-    print("[Start] Fetching fresh proxies...", flush=True)
-    proxies = fetch_free_proxies()
-    if config.PROXY_URL:
-        proxies.insert(0, config.PROXY_URL)
-    proxies.append(None)
-
-    success = False
-    for idx, p in enumerate(proxies[:20]):
-        try:
-            print(f"[Try {idx+1}] Proxy: {p}", flush=True)
-            msgs = try_login_with_proxy(p)
-            if msgs:
-                last_seen_msg_id = msgs[0].id
-            print(f"[Success] Logged in using proxy: {p}", flush=True)
-            error_log = f"Logged in via {p or 'direct'}"
-            success = True
-            break
-        except Exception as e:
-            print(f"[Proxy Fail] {p} -> {e}", flush=True)
-            continue
-
-    if not success:
-        bot_running = False
-        bot_status = "error"
-        error_log = "All proxies and login methods failed."
-        return
-
     try:
+        msgs = try_login()
+        if msgs:
+            last_seen_msg_id = msgs[0].id
+        error_log = "Logged in successfully"
         try:
             thread_info = cl.direct_thread(config.GROUP_ID)
             current_members = set(str(u.pk) for u in thread_info.users)
@@ -325,7 +286,8 @@ def start_bot():
     except Exception as e:
         bot_running = False
         bot_status = "error"
-        error_log = f"Post-login error: {repr(e)}"
+        error_log = f"Login Failed: {str(e)[:150]}"
+        print(f"[Startup Error] {error_log}", flush=True)
         traceback.print_exc()
 
 def stop_bot():
