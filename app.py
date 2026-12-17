@@ -53,14 +53,17 @@ def parse_netscape(cookie_text):
     return cookies
 
 def safe_send(thread_id, text):
+    global error_log
     try:
         time.sleep(random.uniform(config.MIN_DELAY, config.MAX_DELAY))
         cl.direct_send(text, thread_ids=[thread_id])
         stats["last_activity"] = datetime.now().strftime("%H:%M:%S")
-        print(f"[Send] {text[:60]}", flush=True)
+        print(f"[Send OK] {text[:60]}", flush=True)
         return True
     except Exception as e:
+        error_log = f"Send Error: {str(e)[:120]}"
         print(f"[Send Error] {e}", flush=True)
+        traceback.print_exc()
         return False
 
 def login_via_netscape():
@@ -166,11 +169,12 @@ def bot_loop():
             except:
                 pass
         except Exception as e:
-            error_log = f"Loop Error: {str(e)[:100]}"
+            error_log = f"Loop Error: {str(e)[:120]}"
             print(f"[Bot Loop Error] {e}", flush=True)
+            traceback.print_exc()
+            bot_status = "error"
             if "login_required" in str(e) or "467" in str(e):
                 bot_running = False
-                bot_status = "error"
                 return
             time.sleep(10)
         time.sleep(config.POLL_INTERVAL)
@@ -229,10 +233,10 @@ def start_bot():
                 bot_status = "error"
                 error_log = login_error
                 return
+        msgs = cl.direct_messages(config.GROUP_ID, amount=1)
+        if msgs:
+            last_seen_msg_id = msgs[0].id
         try:
-            msgs = cl.direct_messages(config.GROUP_ID, amount=1)
-            if msgs:
-                last_seen_msg_id = msgs[0].id
             thread_info = cl.direct_thread(config.GROUP_ID)
             current_members = set(str(u.pk) for u in thread_info.users)
         except:
@@ -244,12 +248,16 @@ def start_bot():
         scheduler = BackgroundScheduler(timezone="Asia/Kolkata")
         scheduler.add_job(scheduled_messages, 'cron', minute='*')
         scheduler.start()
-        safe_send(config.GROUP_ID, "Bot is Active now 🟢")
+        ok = safe_send(config.GROUP_ID, "Bot is Active now 🟢")
+        if not ok:
+            bot_status = "error"
+            error_log = error_log or "Active message send failed (IP block / session issue)"
     except Exception as e:
         bot_running = False
         bot_status = "error"
         error_log = f"Start failed: {str(e)[:150]}"
         print(f"[Start Error] {error_log}", flush=True)
+        traceback.print_exc()
 
 def stop_bot():
     global bot_running, bot_status, scheduler
