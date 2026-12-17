@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>IG GC Bot • Dashboard</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:radial-gradient(circle at top,#1a0b2e 0%,#0a0a0a 60%);color:#eee;font-family:'Segoe UI',system-ui,sans-serif;min-height:100vh;padding:30px 20px}
+.container{max-width:760px;margin:0 auto}
+header{text-align:center;margin-bottom:24px}
+h1{font-size:32px;font-weight:800;background:linear-gradient(135deg,#ff69b4,#c084fc,#60a5fa);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+.sub{color:#999;font-size:13px;margin-top:6px;letter-spacing:0.5px}
+.status-bar{display:flex;align-items:center;justify-content:center;gap:12px;margin:20px auto;padding:16px 24px;border-radius:14px;font-size:18px;font-weight:700;max-width:420px;backdrop-filter:blur(10px)}
+.online{background:linear-gradient(135deg,rgba(16,185,129,0.2),rgba(5,150,105,0.15));color:#34d399;border:1.5px solid rgba(52,211,153,0.5);box-shadow:0 0 30px rgba(52,211,153,0.25)}
+.offline{background:linear-gradient(135deg,rgba(239,68,68,0.2),rgba(185,28,28,0.15));color:#f87171;border:1.5px solid rgba(248,113,113,0.5);box-shadow:0 0 30px rgba(248,113,113,0.2)}
+.starting{background:linear-gradient(135deg,rgba(251,191,36,0.2),rgba(217,119,6,0.15));color:#fbbf24;border:1.5px solid rgba(251,191,36,0.5)}
+.dot{width:10px;height:10px;border-radius:50%;background:#34d399;animation:pulse 1.6s infinite}
+.offline .dot{background:#f87171}
+.starting .dot{background:#fbbf24}
+@keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.4;transform:scale(1.3)}}
+.login-info{text-align:center;color:#aaa;font-size:13px;margin-bottom:10px}
+.login-ok{color:#34d399}.login-err{color:#f87171}
+.controls{display:flex;gap:12px;justify-content:center;margin:20px auto;max-width:420px}
+.btn{flex:1;padding:14px;border-radius:12px;border:none;font-size:15px;font-weight:700;cursor:pointer;transition:all .2s ease;letter-spacing:0.5px}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.btn-start{background:linear-gradient(135deg,#10b981,#059669);color:#fff;box-shadow:0 4px 16px rgba(16,185,129,0.3)}
+.btn-stop{background:linear-gradient(135deg,#ef4444,#b91c1c);color:#fff;box-shadow:0 4px 16px rgba(239,68,68,0.3)}
+.error-box{background:rgba(251,191,36,0.1);color:#fbbf24;font-family:'Courier New',monospace;font-size:12px;padding:14px;border-radius:10px;border:1px solid rgba(251,191,36,0.35);margin-bottom:20px;word-break:break-all;display:none}
+.error-box.show{display:block}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:14px}
+.card{background:linear-gradient(135deg,rgba(255,255,255,0.05),rgba(255,255,255,0.02));border:1px solid rgba(255,255,255,0.08);border-radius:16px;padding:18px;backdrop-filter:blur(10px)}
+.lbl{color:#888;font-size:11px;text-transform:uppercase;letter-spacing:1.2px;font-weight:600;margin-bottom:8px}
+.val{font-size:28px;font-weight:800;background:linear-gradient(135deg,#ff69b4,#c084fc);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+.val.small{font-size:16px}
+footer{text-align:center;margin-top:28px;color:#555;font-size:12px}
+footer span{color:#ff69b4}
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <h1>IG GC Bot</h1>
+    <p class="sub">testing_bot_eren • Live Dashboard</p>
+  </header>
+
+  <p class="login-info" id="loginInfo">Checking session...</p>
+
+  <div class="status-bar offline" id="statusBar">
+    <div class="dot"></div>
+    <span id="statusText">Connecting...</span>
+  </div>
+
+  <div class="controls">
+    <button class="btn btn-start" id="btnStart" onclick="startBot()">▶ START BOT</button>
+    <button class="btn btn-stop" id="btnStop" onclick="stopBot()">■ STOP BOT</button>
+  </div>
+
+  <div class="error-box" id="errorBox">
+    <div class="error-title">⚠ Error</div>
+    <div id="errorText"></div>
+  </div>
+
+  <div class="grid">
+    <div class="card"><div class="lbl">Total Welcomes</div><div class="val" id="total_welcomes">0</div></div>
+    <div class="card"><div class="lbl">Admin DMs</div><div class="val" id="total_admin_dms">0</div></div>
+    <div class="card"><div class="lbl">Messages Today</div><div class="val" id="total_messages_today">0</div></div>
+    <div class="card"><div class="lbl">Active Users</div><div class="val" id="active_users_today">0</div></div>
+    <div class="card"><div class="lbl">Members Added</div><div class="val" id="members_added">0</div></div>
+    <div class="card"><div class="lbl">Members Removed</div><div class="val" id="members_removed">0</div></div>
+    <div class="card"><div class="lbl">Total Members</div><div class="val" id="total_members">0</div></div>
+    <div class="card"><div class="lbl">Last Activity</div><div class="val small" id="last_activity">—</div></div>
+  </div>
+
+  <footer>Live status updates every 3s • <span>No Ban Engine</span></footer>
+</div>
+
+<script>
+let busy = false;
+async function startBot(){
+  if (busy) return;
+  busy = true;
+  await fetch('/api/start', {method:'POST'});
+  setTimeout(() => { busy = false; updateStats(); }, 1000);
+}
+async function stopBot(){
+  if (busy) return;
+  busy = true;
+  await fetch('/api/stop', {method:'POST'});
+  setTimeout(() => { busy = false; updateStats(); }, 800);
+}
+async function updateStats(){
+  try {
+    const r = await fetch('/api/stats');
+    const d = await r.json();
+    const loginInfo = document.getElementById('loginInfo');
+    if (d.logged_in) {
+      loginInfo.className = 'login-info login-ok';
+      loginInfo.textContent = '✅ Logged in as @' + d.login_username;
+    } else if (d.login_error) {
+      loginInfo.className = 'login-info login-err';
+      loginInfo.textContent = '❌ ' + d.login_error;
+    } else {
+      loginInfo.className = 'login-info';
+      loginInfo.textContent = 'Logging in via Netscape cookies...';
+    }
+
+    document.getElementById('total_welcomes').textContent = d.total_welcomes;
+    document.getElementById('total_admin_dms').textContent = d.total_admin_dms;
+    document.getElementById('total_messages_today').textContent = d.total_messages_today;
+    document.getElementById('active_users_today').textContent = d.active_users_today;
+    document.getElementById('members_added').textContent = d.members_added;
+    document.getElementById('members_removed').textContent = d.members_removed;
+    document.getElementById('total_members').textContent = d.total_members;
+    document.getElementById('last_activity').textContent = d.last_activity;
+
+    const bar = document.getElementById('statusBar');
+    const txt = document.getElementById('statusText');
+    const btnStart = document.getElementById('btnStart');
+    const btnStop = document.getElementById('btnStop');
+    const errBox = document.getElementById('errorBox');
+    const errTxt = document.getElementById('errorText');
+
+    if (d.status === 'running') {
+      bar.className = 'status-bar online';
+      txt.textContent = 'Bot is Running';
+      btnStart.disabled = true;
+      btnStop.disabled = false;
+      errBox.classList.remove('show');
+    } else if (d.status === 'starting') {
+      bar.className = 'status-bar starting';
+      txt.textContent = 'Starting...';
+      btnStart.disabled = true;
+      btnStop.disabled = false;
+    } else if (d.status === 'error') {
+      bar.className = 'status-bar offline';
+      txt.textContent = 'Bot Offline (Error)';
+      btnStart.disabled = false;
+      btnStop.disabled = true;
+      if (d.error) { errBox.classList.add('show'); errTxt.textContent = d.error; }
+    } else {
+      bar.className = 'status-bar offline';
+      txt.textContent = 'Bot is Stopped';
+      btnStart.disabled = false;
+      btnStop.disabled = true;
+      errBox.classList.remove('show');
+    }
+  } catch(e) { console.error(e); }
+}
+updateStats();
+setInterval(updateStats, 3000);
+</script>
+</body>
+</html>
