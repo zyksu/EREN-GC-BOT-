@@ -15,6 +15,7 @@ cl = Client()
 logged_in = False
 login_username = ""
 login_error = ""
+active_proxy = None
 
 bot_status = "stopped"
 bot_running = False
@@ -66,40 +67,43 @@ def safe_send(thread_id, text):
         traceback.print_exc()
         return False
 
+def create_client_with_cookies(proxy=None):
+    cookies = parse_netscape(config.NETSCAPE_COOKIES)
+    sessionid = cookies.get("sessionid")
+    csrftoken = cookies.get("csrftoken", "")
+    ds_user_id = cookies.get("ds_user_id", "")
+    if not sessionid:
+        raise Exception("sessionid missing in Netscape cookies")
+
+    c = Client()
+    if proxy:
+        c.set_proxy(proxy)
+    c.set_settings({
+        "cookies": cookies,
+        "user_id": ds_user_id,
+        "username": config.BOT_USERNAME
+    })
+    try:
+        c.private.headers.update({
+            "x-ig-www-claim": "0",
+            "x-csrftoken": csrftoken,
+            "x-ig-app-id": "567067343352427",
+            "x-ig-connection-type": "WIFI",
+            "x-ig-capabilities": "3brTvw8="
+        })
+    except:
+        pass
+    return c
+
 def login_via_netscape():
-    global cl, logged_in, login_username, login_error
+    global cl, logged_in, login_username, login_error, active_proxy
     try:
         print("[Login] Parsing Netscape cookies...", flush=True)
-        cookies = parse_netscape(config.NETSCAPE_COOKIES)
-        sessionid = cookies.get("sessionid")
-        csrftoken = cookies.get("csrftoken", "")
-        ds_user_id = cookies.get("ds_user_id", "")
-        if not sessionid:
-            raise Exception("sessionid missing in Netscape cookies")
-
-        cl = Client()
-        if config.PROXY_URL:
-            cl.set_proxy(config.PROXY_URL)
-        cl.set_settings({
-            "cookies": cookies,
-            "user_id": ds_user_id,
-            "username": config.BOT_USERNAME
-        })
-
-        try:
-            cl.private.headers.update({
-                "x-ig-www-claim": "0",
-                "x-csrftoken": csrftoken,
-                "x-ig-app-id": "567067343352427",
-                "x-ig-connection-type": "WIFI",
-                "x-ig-capabilities": "3brTvw8="
-            })
-        except:
-            pass
-
-        login_username = config.BOT_USERNAME
+        cl = create_client_with_cookies(None)
         logged_in = True
+        login_username = config.BOT_USERNAME
         login_error = ""
+        active_proxy = None
         print(f"[Login] Session injected for @{login_username}", flush=True)
         return True
     except Exception as e:
@@ -108,6 +112,14 @@ def login_via_netscape():
         print(f"[Login Error] {login_error}", flush=True)
         traceback.print_exc()
         return False
+
+def test_client_working(c, proxy=None):
+    try:
+        msgs = c.direct_messages(config.GROUP_ID, amount=1)
+        return msgs
+    except Exception as e:
+        print(f"[Proxy test fail] {proxy} -> {str(e)[:100]}", flush=True)
+        return None
 
 def bot_loop():
     global last_seen_msg_id, bot_running, current_members, bot_status, error_log
@@ -237,43 +249,62 @@ def scheduled_messages():
         safe_send(config.GROUP_ID, text)
 
 def start_bot():
-    global bot_running, error_log, current_members, bot_status, scheduler, last_seen_msg_id
+    global bot_running, error_log, current_members, bot_status, scheduler, last_seen_msg_id, cl, active_proxy
     if bot_status in ("starting", "running"):
         return
     bot_status = "starting"
     error_log = ""
-    try:
-        if not logged_in:
-            if not login_via_netscape():
-                bot_running = False
-                bot_status = "error"
-                error_log = login_error
-                return
-        msgs = cl.direct_messages(config.GROUP_ID, amount=1)
-        if msgs:
-            last_seen_msg_id = msgs[0].id
+
+    # Try direct first, then proxies one by one
+    candidates = [None] + list(config.PROXY_LIST)
+    chosen_client = None
+    chosen_proxy = None
+    msgs = None
+
+    for p in candidates:
         try:
-            thread_info = cl.direct_thread(config.GROUP_ID)
-            current_members = set(str(u.pk) for u in thread_info.users)
-        except:
-            pass
-        bot_running = True
-        bot_status = "running"
-        threading.Thread(target=bot_loop, daemon=True).start()
-        threading.Thread(target=admin_dm_loop, daemon=True).start()
-        scheduler = BackgroundScheduler(timezone="Asia/Kolkata")
-        scheduler.add_job(scheduled_messages, 'cron', minute='*')
-        scheduler.start()
-        ok = safe_send(config.GROUP_ID, "Bot is Active now 🟢")
-        if not ok:
-            bot_status = "error"
-            error_log = error_log or "Active message send failed (IP block / session issue)"
-    except Exception as e:
+            print(f"[Start] Trying {'direct' if not p else p}...", flush=True)
+            c = create_client_with_cookies(p)
+            res = c.direct_messages(config.GROUP_ID, amount=1)
+            chosen_client = c
+            chosen_proxy = p
+            msgs = res
+            print(f"[Start] Success with {'direct' if not p else p}", flush=True)
+            break
+        except Exception as e:
+            print(f"[Start Fail] {'direct' if not p else p} -> {str(e)[:120]}", flush=True)
+            continue
+
+    if not chosen_client:
         bot_running = False
         bot_status = "error"
-        error_log = f"Start failed: {str(e)[:150]}"
-        print(f"[Start Error] {error_log}", flush=True)
-        traceback.print_exc()
+        error_log = "All proxies and direct failed (400/401)."
+        return
+
+    cl = chosen_client
+    active_proxy = chosen_proxy
+    logged_in = True
+    login_username = config.BOT_USERNAME
+
+    if msgs:
+        last_seen_msg_id = msgs[0].id
+    try:
+        thread_info = cl.direct_thread(config.GROUP_ID)
+        current_members = set(str(u.pk) for u in thread_info.users)
+    except:
+        pass
+
+    bot_running = True
+    bot_status = "running"
+    threading.Thread(target=bot_loop, daemon=True).start()
+    threading.Thread(target=admin_dm_loop, daemon=True).start()
+    scheduler = BackgroundScheduler(timezone="Asia/Kolkata")
+    scheduler.add_job(scheduled_messages, 'cron', minute='*')
+    scheduler.start()
+    ok = safe_send(config.GROUP_ID, "Bot is Active now 🟢")
+    if not ok:
+        bot_status = "error"
+        error_log = error_log or "Active message send failed"
 
 def stop_bot():
     global bot_running, bot_status, scheduler
