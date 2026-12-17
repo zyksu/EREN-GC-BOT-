@@ -9,6 +9,7 @@ CSRF_TOKEN = os.environ.get("CSRF_TOKEN", "_p3Gy7-9Ko7APwORha9T0r")
 DS_USER_ID = os.environ.get("DS_USER_ID", "9329027663")
 IG_DID = os.environ.get("IG_DID", "BA2425AE-D20F-45FE-80CB-7FE9C0528CFE")
 
+# Netscape cookies from Render ENV (priority)
 NETSCAPE_COOKIES = os.environ.get("NETSCAPE_COOKIES", "")
 
 _admin_env = os.environ.get("ADMINS", "eren_hi_hu_mein")
