@@ -77,8 +77,7 @@ def login_via_netscape():
             "cookies": cookies,
             "user_id": cookies.get("ds_user_id", ""),
             "username": config.BOT_USERNAME
-        }, override_app_version=True)
-        # Verify login by fetching own info or thread
+        })
         info = cl.user_info(cl.user_id)
         login_username = info.username
         logged_in = True
