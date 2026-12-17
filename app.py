@@ -71,16 +71,33 @@ def login_via_netscape():
     try:
         print("[Login] Parsing Netscape cookies...", flush=True)
         cookies = parse_netscape(config.NETSCAPE_COOKIES)
-        if not cookies.get("sessionid"):
+        sessionid = cookies.get("sessionid")
+        csrftoken = cookies.get("csrftoken", "")
+        ds_user_id = cookies.get("ds_user_id", "")
+        if not sessionid:
             raise Exception("sessionid missing in Netscape cookies")
+
         cl = Client()
         if config.PROXY_URL:
             cl.set_proxy(config.PROXY_URL)
         cl.set_settings({
             "cookies": cookies,
-            "user_id": cookies.get("ds_user_id", ""),
+            "user_id": ds_user_id,
             "username": config.BOT_USERNAME
         })
+
+        # Force required session fields
+        cl.sessionid = sessionid
+        cl.user_id = ds_user_id
+        cl.username = config.BOT_USERNAME
+        cl.private.headers.update({
+            "x-ig-www-claim": "0",
+            "x-csrftoken": csrftoken,
+            "x-ig-app-id": "567067343352427",
+            "x-ig-connection-type": "WIFI",
+            "x-ig-capabilities": "3brTvw8="
+        })
+
         login_username = config.BOT_USERNAME
         logged_in = True
         login_error = ""
